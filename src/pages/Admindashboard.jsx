@@ -230,6 +230,7 @@ export default function AdminDashboard() {
         faceCaptureStatus: emp.faceCaptureStatus,
         dob: emp.dob,
         leaveBalances: emp.leaveBalances || [],
+        mobilePunchAccess: Boolean(emp.mobilePunchAccess),
       };
     });
   };

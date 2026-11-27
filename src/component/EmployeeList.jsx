@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, Plus, CheckCircle2, Clock, AlertCircle, ScanFace, Eye, Edit, Trash2, Calendar, CalendarDays } from 'lucide-react';
+import AxiosInstance from '../utilities/AxiosInstance';
+import { toast } from 'sonner';
 
 const getWorkingDaysCount = (startDate, endDate) => {
   let count = 0;
@@ -33,6 +35,20 @@ const getWorkingDaysCount = (startDate, endDate) => {
 export default function EmployeeList({ employees, navigate, setDeleteModal }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
+  const [localPunchAccess, setLocalPunchAccess] = useState({});
+
+  const handleTogglePunchAccess = async (emp) => {
+    const currentVal = localPunchAccess[emp._id] !== undefined ? localPunchAccess[emp._id] : Boolean(emp.mobilePunchAccess);
+    const newVal = !currentVal;
+    setLocalPunchAccess((prev) => ({ ...prev, [emp._id]: newVal }));
+    try {
+      await AxiosInstance.put(`/employees/${emp._id}`, { mobilePunchAccess: newVal });
+      toast.success(`Mobile Punch Access ${newVal ? 'Enabled' : 'Disabled'} for ${emp.name}`);
+    } catch (err) {
+      setLocalPunchAccess((prev) => ({ ...prev, [emp._id]: currentVal }));
+      toast.error('Failed to update Mobile Punch Access');
+    }
+  };
 
   // Build unique designation options dynamically from employee list
   const designationOptions = useMemo(() => {
@@ -119,9 +135,9 @@ export default function EmployeeList({ employees, navigate, setDeleteModal }) {
                   {/* <th className="px-6 py-4 whitespace-nowrap">Employee ID</th>
                   <th className="px-6 py-4 whitespace-nowrap">Profile</th> */}
                   <th className="px-6 py-4 whitespace-nowrap">Full Name</th>
+                  {/* <th className="px-6 py-4 whitespace-nowrap">Tuesday</th> */}
                   {/* <th className="px-6 py-4 whitespace-nowrap">Sunday</th>
                   <th className="px-6 py-4 whitespace-nowrap">Monday</th>
-                  <th className="px-6 py-4 whitespace-nowrap">Tuesday</th>
                   <th className="px-6 py-4 whitespace-nowrap">Wednesday</th>
                   <th className="px-6 py-4 whitespace-nowrap">Thursday</th>
                   <th className="px-6 py-4 whitespace-nowrap">Friday</th>
@@ -130,6 +146,7 @@ export default function EmployeeList({ employees, navigate, setDeleteModal }) {
                   <th className="px-6 py-4 whitespace-nowrap">Department</th>
                   <th className="px-6 py-4 whitespace-nowrap">Date of Joining</th>
                   <th className="px-6 py-4 whitespace-nowrap">Status</th>
+                  <th className="px-6 py-4 whitespace-nowrap text-center">Mobile Punch</th>
                   <th className="px-6 py-4 whitespace-nowrap text-right">Actions</th>
                 </tr>
               </thead>
@@ -160,8 +177,11 @@ export default function EmployeeList({ employees, navigate, setDeleteModal }) {
                         {emp.name}
                       </td>
 
-            
-                   
+                      {/* <td className="px-6 py-4 font-semibold text-slate-900 whitespace-nowrap">
+                        {emp?.tuesdayShift?.shiftName}:{emp?.tuesdayShift?.shiftTime}
+                      </td> */}
+
+
                       {/* Designation */}
                       <td className="px-6 py-4 text-slate-650 font-medium whitespace-nowrap">
                         <div className="font-semibold text-slate-900">
@@ -250,6 +270,28 @@ export default function EmployeeList({ employees, navigate, setDeleteModal }) {
                             Deactivated
                           </span>
                         )}
+                      </td>
+
+                      {/* Mobile Punch Access Toggle */}
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePunchAccess(emp)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                            (localPunchAccess[emp._id] !== undefined ? localPunchAccess[emp._id] : Boolean(emp.mobilePunchAccess))
+                              ? 'bg-[#588b12]'
+                              : 'bg-slate-300'
+                          }`}
+                          title={`Click to ${(localPunchAccess[emp._id] !== undefined ? localPunchAccess[emp._id] : Boolean(emp.mobilePunchAccess)) ? 'Disable' : 'Enable'} Mobile Punch Access`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                              (localPunchAccess[emp._id] !== undefined ? localPunchAccess[emp._id] : Boolean(emp.mobilePunchAccess))
+                                ? 'translate-x-5'
+                                : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
                       </td>
 
                       {/* Actions */}

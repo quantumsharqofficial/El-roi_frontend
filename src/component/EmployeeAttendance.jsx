@@ -14,6 +14,7 @@ import {
   Timer,
   ChevronRight,
   Sparkles,
+  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 import AxiosInstance from "../utilities/AxiosInstance";
@@ -301,6 +302,10 @@ export default function EmployeeAttendance({ employeeDetails }) {
       toast.error("Employee details not found.");
       return;
     }
+    if (!employeeDetails?.mobilePunchAccess) {
+      toast.error("Mobile punch access is disabled by admin.");
+      return;
+    }
     setPunchLoading(true);
     try {
       const res = await AxiosInstance.post("/multi-attendance/test", {
@@ -319,6 +324,10 @@ export default function EmployeeAttendance({ employeeDetails }) {
   const handleNewCheckOut = async () => {
     if (!employeeId) {
       toast.error("Employee details not found.");
+      return;
+    }
+    if (!employeeDetails?.mobilePunchAccess) {
+      toast.error("Mobile punch access is disabled by admin.");
       return;
     }
     setPunchLoading(true);
@@ -342,17 +351,13 @@ export default function EmployeeAttendance({ employeeDetails }) {
       const firstIn = formatToIST12Hour(r.firstinTime || r.checkInTime);
       const firstOut = r.firstoutTime
         ? formatToIST12Hour(r.firstoutTime)
-        : r.checkOutTime
+        : r.checkOutTime && r.checkOutTime !== "In Progress..." && r.checkOutTime !== "--:--"
         ? formatToIST12Hour(r.checkOutTime)
-        : r.firstinTime && !r.secondinTime
-        ? "In Progress..."
         : "--:--";
 
       const secondIn = r.secondinTime ? formatToIST12Hour(r.secondinTime) : "--:--";
       const secondOut = r.secondoutTime
         ? formatToIST12Hour(r.secondoutTime)
-        : r.secondinTime
-        ? "In Progress..."
         : "--:--";
 
       let hoursDisplay = "N/A";
@@ -363,10 +368,10 @@ export default function EmployeeAttendance({ employeeDetails }) {
         }
       } else if (r.firstinTime && r.firstoutTime) {
         hoursDisplay = calculateHours(firstIn, firstOut);
-      } else if (r.checkInTime && r.checkOutTime) {
+      } else if (r.checkInTime && r.checkOutTime && r.checkOutTime !== "In Progress..." && r.checkOutTime !== "--:--") {
         hoursDisplay = calculateHours(r.checkInTime, r.checkOutTime);
       } else if (r.firstinTime || r.secondinTime) {
-        hoursDisplay = "In Progress...";
+        hoursDisplay = "--:--";
       }
 
       const dateObj = r.date || r.createdAt ? new Date(r.date || r.createdAt) : null;
@@ -507,23 +512,32 @@ export default function EmployeeAttendance({ employeeDetails }) {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => handleNewCheckIn()}
-            disabled={punchLoading}
-            className="flex items-center gap-2 rounded-xl bg-[#588b12] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#47700e] transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
-          >
-            {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-            Check In
-          </button>
+          {employeeDetails?.mobilePunchAccess ? (
+            <>
+              <button
+                onClick={() => handleNewCheckIn()}
+                disabled={punchLoading}
+                className="flex items-center gap-2 rounded-xl bg-[#588b12] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#47700e] transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
+              >
+                {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                Check In
+              </button>
 
-          <button
-            onClick={() => handleNewCheckOut()}
-            disabled={punchLoading}
-            className="flex items-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-rose-700 transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
-          >
-            {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
-            Check Out
-          </button>
+              <button
+                onClick={() => handleNewCheckOut()}
+                disabled={punchLoading}
+                className="flex items-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-rose-700 transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
+              >
+                {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+                Check Out
+              </button>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold shadow-xs">
+              <Lock className="w-4 h-4 text-amber-600" />
+              <span>Mobile Punch Disabled by Admin</span>
+            </div>
+          )}
         </div>
       </div>
 

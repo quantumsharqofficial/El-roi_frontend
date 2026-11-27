@@ -15,6 +15,7 @@ import {
   HeartPulse,
   Coffee,
   Briefcase,
+  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 import AxiosInstance from "../utilities/AxiosInstance";
@@ -183,6 +184,10 @@ export default function EmployeeOverview({
   // Handle Quick Punch
   const handleQuickPunch = async () => {
     if (!employeeId) return;
+    if (!employeeDetails?.mobilePunchAccess) {
+      toast.error("Mobile punch access is disabled by admin.");
+      return;
+    }
     setPunchLoading(true);
     const todayStr = getTodayISTDateString();
 
@@ -377,24 +382,31 @@ export default function EmployeeOverview({
             </div>
           </div>
 
-          <button
-            onClick={handleQuickPunch}
-            disabled={punchLoading}
-            className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-              isCheckedIn
-                ? "bg-red-50 text-red-600 hover:bg-red-100 border border-red-200"
-                : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-            }`}
-          >
-            {isCheckedIn ? <LogOut className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
-            {punchLoading
-              ? "Processing..."
-              : isCheckedIn
-              ? "Check Out Now"
-              : isCompleted
-              ? "Punch In Again"
-              : "Check In Now"}
-          </button>
+          {employeeDetails?.mobilePunchAccess ? (
+            <button
+              onClick={handleQuickPunch}
+              disabled={punchLoading}
+              className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+                isCheckedIn
+                  ? "bg-red-50 text-red-600 hover:bg-red-100 border border-red-200"
+                  : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+              }`}
+            >
+              {isCheckedIn ? <LogOut className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
+              {punchLoading
+                ? "Processing..."
+                : isCheckedIn
+                ? "Check Out Now"
+                : isCompleted
+                ? "Punch In Again"
+                : "Check In Now"}
+            </button>
+          ) : (
+            <div className="w-full text-center py-2 px-3 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-500 flex items-center justify-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Punch Disabled by Admin</span>
+            </div>
+          )}
         </div>
 
         {/* 2. Paid Annual Leave Card */}

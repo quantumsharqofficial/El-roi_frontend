@@ -14,7 +14,8 @@ import {
   BarChart2,
   User,
   Eye,
-  CalendarDays
+  CalendarDays,
+  Info
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -99,7 +100,7 @@ export default function Attendance({ employees = [] }) {
   const [attendanceLogs, setAttendanceLogs] = useState([]);
   const [isMarkingAttendance, setIsMarkingAttendance] = useState(false);
   const [isSubmittingAttendance, setIsSubmittingAttendance] = useState(false);
-  
+
   // Daily Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [entriesPerPage, setEntriesPerPage] = useState(10);
@@ -124,14 +125,14 @@ export default function Attendance({ employees = [] }) {
   const fetchLogs = () => {
     AxiosInstance.get(`/new-attendance/finddate/${attendanceDate}`)
       .then(res => {
-        const rawList = Array.isArray(res.data) 
-          ? res.data 
+        const rawList = Array.isArray(res.data)
+          ? res.data
           : (res.data?.data || []);
 
         const formatted = rawList.map(log => {
-          const emp = employees.find(e => 
-            e.id === log.employee_ID || 
-            e._id === log.employee_ID || 
+          const emp = employees.find(e =>
+            e.id === log.employee_ID ||
+            e._id === log.employee_ID ||
             e.employeeId === log.employee_ID
           ) || log.employeeDetails;
 
@@ -139,16 +140,18 @@ export default function Attendance({ employees = [] }) {
           const empBusinessId = emp?.employeeId || emp?.id || log.employee_ID;
 
           const firstIn = formatToIST12Hour(log.firstinTime || log.checkInTime);
-          const firstOut = log.firstoutTime 
-            ? formatToIST12Hour(log.firstoutTime) 
-            : (log.checkOutTime ? formatToIST12Hour(log.checkOutTime) : (log.firstinTime && !log.secondinTime ? 'In Progress...' : '--:--'));
+          const firstOut = log.firstoutTime
+            ? formatToIST12Hour(log.firstoutTime)
+            : (log.checkOutTime && log.checkOutTime !== 'In Progress...' && log.checkOutTime !== '--:--'
+                ? formatToIST12Hour(log.checkOutTime)
+                : '--:--');
 
-          const secondIn = log.secondinTime 
-            ? formatToIST12Hour(log.secondinTime) 
+          const secondIn = log.secondinTime
+            ? formatToIST12Hour(log.secondinTime)
             : '--:--';
-          const secondOut = log.secondoutTime 
-            ? formatToIST12Hour(log.secondoutTime) 
-            : (log.secondinTime ? 'In Progress...' : '--:--');
+          const secondOut = log.secondoutTime
+            ? formatToIST12Hour(log.secondoutTime)
+            : '--:--';
 
           let hoursDisplay = 'N/A';
           if (log.workingHours !== undefined && log.workingHours !== null) {
@@ -158,10 +161,10 @@ export default function Attendance({ employees = [] }) {
             }
           } else if (log.firstinTime && log.firstoutTime) {
             hoursDisplay = calculateHours(firstIn, firstOut);
-          } else if (log.checkInTime && log.checkOutTime) {
+          } else if (log.checkInTime && log.checkOutTime && log.checkOutTime !== 'In Progress...' && log.checkOutTime !== '--:--') {
             hoursDisplay = calculateHours(log.checkInTime, log.checkOutTime);
           } else if (log.firstinTime || log.secondinTime) {
-            hoursDisplay = 'In Progress...';
+            hoursDisplay = '--:--';
           }
 
           return {
@@ -289,7 +292,7 @@ export default function Attendance({ employees = [] }) {
 
   const filteredLogs = attendanceLogs.filter(log => {
     const matchesSearch =
-      log.name.toLowerCase().includes(attendanceSearch.toLowerCase()) || 
+      log.name.toLowerCase().includes(attendanceSearch.toLowerCase()) ||
       log.id.toLowerCase().includes(attendanceSearch.toLowerCase()) ||
       (log.designation && log.designation.toLowerCase().includes(attendanceSearch.toLowerCase()));
 
@@ -314,7 +317,7 @@ export default function Attendance({ employees = [] }) {
   const totalEntries = filteredLogs.length;
   const totalPages = Math.ceil(totalEntries / entriesPerPage) || 1;
   const activePage = Math.min(currentPage, totalPages);
-  
+
   const indexOfLastLog = activePage * entriesPerPage;
   const indexOfFirstLog = indexOfLastLog - entriesPerPage;
   const currentLogs = filteredLogs.slice(indexOfFirstLog, indexOfLastLog);
@@ -365,21 +368,19 @@ export default function Attendance({ employees = [] }) {
           <div className="flex bg-slate-200/80 p-1 rounded-xl">
             <button
               onClick={() => setViewMode('daily')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'daily'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'daily'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               Daily Log
             </button>
             <button
               onClick={() => setViewMode('monthly')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'monthly'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'monthly'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               Monthly Summary
             </button>
@@ -442,6 +443,52 @@ export default function Attendance({ employees = [] }) {
             </div>
           </div>
 
+          {/* Status Explanation Guide */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div className="flex items-center gap-1.5 mb-2.5">
+              <Info className="w-4 h-4 text-[#588b12]" />
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Attendance Status Guide</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-col gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-lime-100 text-lime-800 text-[10px] font-bold uppercase inline-flex items-center gap-1 w-fit">
+                  ● Present
+                </span>
+                <span className="text-[11px] text-slate-500 leading-snug">Completed shift on time without early exit.</span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-col gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase inline-flex items-center gap-1 w-fit">
+                  ● Checked In
+                </span>
+                <span className="text-[11px] text-slate-500 leading-snug">Checked in today; checkout is pending.</span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-col gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase inline-flex items-center gap-1 w-fit">
+                  ● Late Arrival
+                </span>
+                <span className="text-[11px] text-slate-500 leading-snug">Checked in more than 15 mins late.</span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-col gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[10px] font-bold uppercase inline-flex items-center gap-1 w-fit">
+                  ● Early Exit
+                </span>
+                <span className="text-[11px] text-slate-500 leading-snug">Checked out more than 15 mins early.</span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-col gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold uppercase inline-flex items-center gap-1 w-fit">
+                  ● Absent
+                </span>
+                <span className="text-[11px] text-slate-500 leading-snug">Did not check in for the day.</span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-col gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold uppercase inline-flex items-center gap-1 w-fit">
+                  ● On Leave
+                </span>
+                <span className="text-[11px] text-slate-500 leading-snug">Approved leave request on this date.</span>
+              </div>
+            </div>
+          </div>
+
           {/* Daily Table for New Attendance */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
@@ -452,10 +499,10 @@ export default function Attendance({ employees = [] }) {
                     <th className="px-5 py-4">Full Name</th>
                     <th className="px-4 py-4">Designation</th>
                     <th className="px-4 py-4">Session 1 (IST)</th>
-                    <th className="px-4 py-4 text-center">1st Work Hours</th>
+                    {/* <th className="px-4 py-4 text-center">1st Work Hours</th> */}
                     <th className="px-4 py-4">Session 2 (IST)</th>
-                    <th className="px-4 py-4 text-center">2nd Work Hours</th>
-                    <th className="px-4 py-4 text-center">Total Hours</th>
+                    {/* <th className="px-4 py-4 text-center">2nd Work Hours</th> */}
+                    <th className="px-4 py-4 text-center">Work  Hours</th>
                     <th className="px-5 py-4">Status</th>
                   </tr>
                 </thead>
@@ -513,13 +560,12 @@ export default function Attendance({ employees = [] }) {
                         </td>
 
                         {/* First Work Hours */}
-                        <td className="px-4 py-4 text-center whitespace-nowrap">
+                        {/* <td className="px-4 py-4 text-center whitespace-nowrap">
                           {log.firstworkingHours !== undefined && log.firstworkingHours !== null && (log.firstoutTime || log.firstworkingHours > 0 || log.firstworkingHours < 0) ? (
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${
-                              Number(log.firstworkingHours) < 0
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${Number(log.firstworkingHours) < 0
                                 ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            }`}>
+                              }`}>
                               <Clock className="w-3 h-3 text-emerald-600" />
                               {log.firstworkingHours} hrs
                             </span>
@@ -530,7 +576,7 @@ export default function Attendance({ employees = [] }) {
                           ) : (
                             <span className="text-slate-400 text-xs font-semibold">--</span>
                           )}
-                        </td>
+                        </td> */}
 
                         {/* Session 2 (In / Out) */}
                         <td className="px-4 py-4 whitespace-nowrap">
@@ -549,13 +595,12 @@ export default function Attendance({ employees = [] }) {
                         </td>
 
                         {/* Second Work Hours */}
-                        <td className="px-4 py-4 text-center whitespace-nowrap">
+                        {/* <td className="px-4 py-4 text-center whitespace-nowrap">
                           {log.secondworkingHours !== undefined && log.secondworkingHours !== null && (log.secondoutTime || log.secondworkingHours > 0 || log.secondworkingHours < 0) ? (
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${
-                              Number(log.secondworkingHours) < 0
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${Number(log.secondworkingHours) < 0
                                 ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            }`}>
+                              }`}>
                               <Clock className="w-3 h-3 text-emerald-600" />
                               {log.secondworkingHours} hrs
                             </span>
@@ -566,15 +611,14 @@ export default function Attendance({ employees = [] }) {
                           ) : (
                             <span className="text-slate-400 text-xs font-semibold">--</span>
                           )}
-                        </td>
+                        </td> */}
 
                         {/* Total Working Hours */}
                         <td className="px-4 py-4 text-center font-bold text-slate-800 whitespace-nowrap">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${
-                            Number(log.workingHours) < 0 
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${Number(log.workingHours) < 0
                               ? 'bg-rose-50 text-rose-700 border border-rose-200'
                               : 'bg-slate-100 text-slate-800 border border-slate-200'
-                          }`}>
+                            }`}>
                             <Clock className="w-3.5 h-3.5 text-slate-400" />
                             {log.hours}
                           </span>
@@ -657,11 +701,10 @@ export default function Attendance({ employees = [] }) {
                   <button
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`px-3 py-1 rounded font-bold cursor-pointer transition-all ${
-                      activePage === pageNum
+                    className={`px-3 py-1 rounded font-bold cursor-pointer transition-all ${activePage === pageNum
                         ? 'bg-[#588b12] text-white'
                         : 'border border-slate-200/60 bg-white text-slate-650 hover:bg-slate-100'
-                    }`}
+                      }`}
                   >
                     {pageNum}
                   </button>
@@ -860,44 +903,40 @@ export default function Attendance({ employees = [] }) {
 
                         {/* Morning Late */}
                         <td className="px-3 py-4 text-center">
-                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${
-                            (emp.morningLateDays || emp.lateDays) > 0
+                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${(emp.morningLateDays || emp.lateDays) > 0
                               ? 'bg-amber-50 text-amber-700 border border-amber-200'
                               : 'bg-amber-50/60 text-amber-600/80 border border-amber-100'
-                          }`}>
+                            }`}>
                             {emp.morningLateDays ?? emp.lateDays ?? 0}
                           </span>
                         </td>
 
                         {/* Early Check Out */}
                         <td className="px-3 py-4 text-center">
-                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${
-                            (emp.earlyCheckOutDays || emp.halfDays) > 0
+                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${(emp.earlyCheckOutDays || emp.halfDays) > 0
                               ? 'bg-rose-50 text-rose-700 border border-rose-200'
                               : 'bg-rose-50/60 text-rose-600/80 border border-rose-100'
-                          }`}>
+                            }`}>
                             {emp.earlyCheckOutDays ?? emp.halfDays ?? 0}
                           </span>
                         </td>
 
                         {/* Absent */}
                         <td className="px-3 py-4 text-center">
-                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${
-                            emp.absentDays > 0
+                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${emp.absentDays > 0
                               ? 'bg-rose-50 text-rose-700 border border-rose-200'
                               : 'bg-rose-50/60 text-rose-600/80 border border-rose-100'
-                          }`}>
+                            }`}>
                             {emp.absentDays ?? 0}
                           </span>
                         </td>
 
                         {/* Leave */}
                         <td className="px-3 py-4 text-center">
-                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${
-                            emp.onLeaveDays > 0
+                          <span className={`inline-block px-3 py-1 rounded-md font-bold text-xs shadow-xs ${emp.onLeaveDays > 0
                               ? 'bg-amber-50 text-amber-700 border border-amber-200'
                               : 'bg-amber-50/60 text-amber-600/80 border border-amber-100'
-                          }`}>
+                            }`}>
                             {emp.onLeaveDays ?? 0}
                           </span>
                         </td>
@@ -1005,26 +1044,23 @@ export default function Attendance({ employees = [] }) {
               <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
                 <button
                   onClick={() => setBreakdownTab('daily')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    breakdownTab === 'daily'
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${breakdownTab === 'daily'
                       ? 'bg-[#588b12] text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   Daily Breakdown (Multi-Shift)
                 </button>
                 <button
                   onClick={() => setBreakdownTab('home')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    breakdownTab === 'home'
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${breakdownTab === 'home'
                       ? 'bg-[#588b12] text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   <span>Home Visits</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    breakdownTab === 'home' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${breakdownTab === 'home' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                    }`}>
                     {selectedBreakdownEmp.homeVisitCount || 0}
                   </span>
                 </button>
@@ -1053,21 +1089,20 @@ export default function Attendance({ employees = [] }) {
                           <td className="px-2.5 py-2.5 font-medium text-slate-500">{row.day}</td>
                           <td className="px-3 py-2.5">
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase whitespace-nowrap ${
-                                row.status === 'Present'
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase whitespace-nowrap ${row.status === 'Present'
                                   ? 'bg-lime-100 text-lime-800'
                                   : row.status === 'Morning Late' || row.status === 'Late'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : row.status === 'Early Check Out' || row.status === 'Early Exit'
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : row.status === 'Half Day'
-                                  ? 'bg-blue-100 text-blue-800'
-                                  : row.status === 'Absent'
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : row.status === 'On Leave'
-                                  ? 'bg-purple-100 text-purple-800'
-                                  : 'bg-slate-100 text-slate-500'
-                              }`}
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : row.status === 'Early Check Out' || row.status === 'Early Exit'
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : row.status === 'Half Day'
+                                        ? 'bg-blue-100 text-blue-800'
+                                        : row.status === 'Absent'
+                                          ? 'bg-rose-100 text-rose-800'
+                                          : row.status === 'On Leave'
+                                            ? 'bg-purple-100 text-purple-800'
+                                            : 'bg-slate-100 text-slate-500'
+                                }`}
                             >
                               {row.status}
                             </span>
@@ -1088,11 +1123,10 @@ export default function Attendance({ employees = [] }) {
                           {/* 1st Work Hours */}
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {row.firstworkingHours !== undefined && row.firstworkingHours !== null && (row.firstOut !== '--:--' || row.firstworkingHours > 0 || row.firstworkingHours < 0) ? (
-                              <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
-                                Number(row.firstworkingHours) < 0
+                              <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${Number(row.firstworkingHours) < 0
                                   ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                   : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              }`}>
+                                }`}>
                                 {row.firstworkingHours} hrs
                               </span>
                             ) : (
@@ -1115,11 +1149,10 @@ export default function Attendance({ employees = [] }) {
                           {/* 2nd Work Hours */}
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {row.secondworkingHours !== undefined && row.secondworkingHours !== null && (row.secondOut !== '--:--' || row.secondworkingHours > 0 || row.secondworkingHours < 0) ? (
-                              <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
-                                Number(row.secondworkingHours) < 0
+                              <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${Number(row.secondworkingHours) < 0
                                   ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                   : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              }`}>
+                                }`}>
                                 {row.secondworkingHours} hrs
                               </span>
                             ) : (

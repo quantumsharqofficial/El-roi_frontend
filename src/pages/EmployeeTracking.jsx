@@ -290,7 +290,7 @@ export default function EmployeeTracking() {
       }
 
       const formattedCheckIn = formatToIST12Hour(checkInVal);
-      const formattedCheckOut = checkOutVal ? formatToIST12Hour(checkOutVal) : (record.status === 'Checked In' ? 'In Progress...' : 'Present');
+      const formattedCheckOut = checkOutVal ? formatToIST12Hour(checkOutVal) : (record.status === 'Checked In' ? '--:--' : 'Present');
 
       entries.push({
         type: entryType,

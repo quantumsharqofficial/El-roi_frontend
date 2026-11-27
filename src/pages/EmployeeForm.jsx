@@ -412,6 +412,7 @@ export default function EmployeeForm({ mode = "add" }) {
     noticePeriodEndDate: "",
     noticeStartDate: "",
     status: "Active",
+    mobilePunchAccess: false,
     emergencyContact: "",
     emergencyNumber: "",
     checkInTime: "09:00",
@@ -605,6 +606,7 @@ export default function EmployeeForm({ mode = "add" }) {
               ? data.noticeStartDate.split("T")[0]
               : "",
             status: data.status || "Active",
+            mobilePunchAccess: Boolean(data.mobilePunchAccess),
             emergencyContact: data.emergencyContact || "",
             emergencyNumber: data.emergencyNumber || "",
             checkInTime: data.checkInTime || "09:00",
@@ -825,6 +827,7 @@ export default function EmployeeForm({ mode = "add" }) {
       noticePeriodEndDate: form.noticePeriodEndDate,
       noticeStartDate: form.noticeStartDate,
       status: form.status,
+      mobilePunchAccess: Boolean(form.mobilePunchAccess),
       emergencyContact: form.emergencyContact,
       emergencyNumber: form.emergencyNumber,
       checkInTime: form.checkInTime || "09:00",
@@ -1351,6 +1354,24 @@ export default function EmployeeForm({ mode = "add" }) {
                           className={`text-sm font-bold transition-colors ${form.status === "Inactive" ? "text-rose-500" : "text-slate-400"}`}
                         >
                           Inactive
+                        </span>
+                      </div>
+                    </Field>
+                    <Field label="Mobile Punch Access">
+                      <div className="flex items-center gap-3 h-[42px]">
+                        <button
+                          type="button"
+                          onClick={() => set("mobilePunchAccess", !form.mobilePunchAccess)}
+                          className={`relative w-12 h-6 rounded-full transition-all duration-300 cursor-pointer flex-shrink-0 ${form.mobilePunchAccess ? "bg-[#588b12]" : "bg-slate-300"}`}
+                        >
+                          <span
+                            className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md transition-all duration-300 ${form.mobilePunchAccess ? "left-6" : "left-0.5"}`}
+                          />
+                        </button>
+                        <span
+                          className={`text-sm font-bold transition-colors ${form.mobilePunchAccess ? "text-[#588b12]" : "text-slate-400"}`}
+                        >
+                          {form.mobilePunchAccess ? "Enabled" : "Disabled"}
                         </span>
                       </div>
                     </Field>

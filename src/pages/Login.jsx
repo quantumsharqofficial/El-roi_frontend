@@ -37,22 +37,38 @@ export default function Login() {
 
     try {
       if (role === "admin") {
-        if (trimmedEmail === "admin@qsis" && trimmedPassword === "11111") {
-          sessionStorage.setItem(
-            "user",
-            JSON.stringify({
-              id: "admin",
-              name: "ELROI Physio Care",
-              email: trimmedEmail,
-              role: "admin",
-            }),
-          );
-          toast.success("Administrator authenticated successfully!");
-          navigate("/admin-dashboard");
-        } else {
+        try {
+          const response = await AxiosInstance.post("/admin/login", {
+            email: trimmedEmail,
+            password: trimmedPassword,
+          });
+
+          if (response.data && response.data.success) {
+            const admin = response.data.admin;
+            sessionStorage.setItem(
+              "user",
+              JSON.stringify({
+                id: admin.id || admin._id || "admin",
+                name: admin.name || "ELROI Physio Care",
+                email: admin.email || admin.username || trimmedEmail,
+                username: admin.username || trimmedEmail,
+                role: "admin",
+              }),
+            );
+            toast.success("Administrator authenticated successfully!");
+            navigate("/admin-dashboard");
+          } else {
+            toast.error(
+              response.data?.message || "Invalid admin credentials.",
+            );
+          }
+        } catch (err) {
+          console.error("Admin login error:", err);
           toast.error(
-            "Invalid admin credentials. (Use: admin@elroi.com / admin123)",
+            err.response?.data?.message || "Invalid admin credentials."
           );
+        } finally {
+          setLoading(false);
         }
         return;
       }
@@ -190,7 +206,7 @@ export default function Login() {
             {/* Email Input */}
             <div className="space-y-1.5">
               <label className=" text-sm font-bold text-slate-700 uppercase tracking-wider">
-                {role === "admin" ? "Admin Email" : "Employee ID / Email"}
+                {role === "admin" ? "Admin Username / Email" : "Employee ID / Email"}
               </label>
               <div className="relative">
                 <Mail className="absolute left-3 top-3 w-4.5 h-4.5 text-slate-400" />
@@ -200,7 +216,7 @@ export default function Login() {
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#588b12] focus:bg-white transition-all font-medium"
                   placeholder={
-                    role === "admin" ? "admin@elroi.com" : "employee@elroi.com"
+                    role === "admin" ? "admin@qsis" : "employee@elroi.com"
                   }
                 />
               </div>

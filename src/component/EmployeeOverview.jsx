@@ -108,16 +108,9 @@ export default function EmployeeOverview({
     setLoadingMonthly(true);
     try {
       const currentMonth = getTodayISTDateString().slice(0, 7);
-      let res;
-      try {
-        res = await AxiosInstance.get(
-          `/new-attendance/monthly-summary?month=${currentMonth}&employeeId=${employeeId}`
-        );
-      } catch (newApiErr) {
-        res = await AxiosInstance.get(
-          `/attendance/monthly-summary?month=${currentMonth}&employeeId=${employeeId}`
-        );
-      }
+      const res = await AxiosInstance.get(
+        `/new-attendance/monthly-summary?month=${currentMonth}&employeeId=${employeeId}`
+      );
       const list = res.data?.summaries || res.data?.summary || [];
       const mySummary =
         list.find(
@@ -129,42 +122,40 @@ export default function EmployeeOverview({
       setMonthlySummary(mySummary || null);
     } catch (err) {
       console.error("Error fetching overview monthly summary:", err);
+      setMonthlySummary(null);
     } finally {
       setLoadingMonthly(false);
     }
   };
 
-  // Fetch Attendance records for dashboard
+  // Fetch Attendance records for dashboard from New Attendance API
   const fetchAttendance = async () => {
     if (!employeeId) return;
     try {
       setLoadingToday(true);
-      const res = await AxiosInstance.get(`/attendance/${employeeId}`);
-      const raw = Array.isArray(res.data) ? res.data : [];
+      const res = await AxiosInstance.get(`/new-attendance/findbyemployeeid/${employeeId}`);
+      const raw = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray(res.data?.data)
+        ? res.data.data
+        : [];
 
       const todayStr = getTodayISTDateString();
-      const sortedDesc = [...raw].sort(
-        (a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date)
-      );
+      const sortedDesc = [...raw]
+        .map((r) => ({
+          ...r,
+          checkInTime: r.firstinTime || r.checkInTime,
+          checkOutTime: r.secondoutTime || r.firstoutTime || r.checkOutTime,
+        }))
+        .sort(
+          (a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date)
+        );
       setRecentLogs(sortedDesc.slice(0, 10));
 
-      // Look for today's active check-in or latest record for today
-      const activeRec = sortedDesc.find((r) => {
+      const todayRec = sortedDesc.find((r) => {
         const dStr = formatToISTDateString(r.date || r.createdAt);
-        const hasCheckIn = Boolean(r.checkInTime && r.checkInTime !== "--:--");
-        const noCheckOut =
-          !r.checkOutTime ||
-          r.checkOutTime === "--:--" ||
-          r.checkOutTime === "In Progress...";
-        return dStr === todayStr && hasCheckIn && noCheckOut;
+        return dStr === todayStr;
       });
-
-      const todayRec =
-        activeRec ||
-        sortedDesc.find((r) => {
-          const dStr = formatToISTDateString(r.date || r.createdAt);
-          return dStr === todayStr;
-        });
 
       setTodayAttendance(todayRec || null);
     } catch (err) {
@@ -181,7 +172,7 @@ export default function EmployeeOverview({
     }
   }, [employeeId]);
 
-  // Handle Quick Punch
+  // Handle Quick Punch via New Attendance API (tagged as mobile punch)
   const handleQuickPunch = async () => {
     if (!employeeId) return;
     if (!employeeDetails?.mobilePunchAccess) {
@@ -189,37 +180,20 @@ export default function EmployeeOverview({
       return;
     }
     setPunchLoading(true);
-    const todayStr = getTodayISTDateString();
-
-    const isCheckedIn = Boolean(
-      todayAttendance?.checkInTime &&
-      todayAttendance?.checkInTime !== "--:--" &&
-      (!todayAttendance?.checkOutTime ||
-        todayAttendance?.checkOutTime === "--:--" ||
-        todayAttendance?.checkOutTime === "In Progress...")
-    );
-
     try {
-      if (isCheckedIn) {
-        // Perform Check-Out
-        const res = await AxiosInstance.patch("/attendance/check-out", {
-          employee_ID: employeeId,
-          date: todayStr,
-          attendanceId: todayAttendance?._id,
+      const res = await AxiosInstance.post("/new-attendance/mark", {
+        employee_ID: employeeId,
+        isMobilePunch: true,
+        source: "mobile",
+      });
+      toast.success(res.data?.message || "Attendance updated successfully!");
+      if (res.data?.data) {
+        const r = res.data.data;
+        setTodayAttendance({
+          ...r,
+          checkInTime: r.firstinTime || r.checkInTime,
+          checkOutTime: r.secondoutTime || r.firstoutTime || r.checkOutTime,
         });
-        toast.success("Home visit checked out successfully!");
-        if (res.data?.attendance) setTodayAttendance(res.data.attendance);
-      } else {
-        // Perform Check-In
-        const res = await AxiosInstance.post("/attendance/check-in", {
-          employee_ID: employeeId,
-          name: fullName,
-          date: todayStr,
-          place: "Home Visit",
-          address: "Home Visit",
-        });
-        toast.success("Home visit check-in successful!");
-        if (res.data?.attendance) setTodayAttendance(res.data.attendance);
       }
       fetchAttendance();
       fetchMonthlySummary();
@@ -278,22 +252,26 @@ export default function EmployeeOverview({
   const sickLeave = getLeaveStats("Sick Leave");
   const casualLeave = getLeaveStats("Casual Leave");
 
-  // Punch status flags
+  // Punch status flags (compatible with NewAttendance multi-shift)
   const isCheckedIn = Boolean(
-    todayAttendance?.checkInTime &&
-    todayAttendance?.checkInTime !== "--:--" &&
-    (!todayAttendance?.checkOutTime ||
-      todayAttendance?.checkOutTime === "--:--" ||
-      todayAttendance?.checkOutTime === "In Progress...")
+    todayAttendance &&
+      ((todayAttendance.firstinTime && !todayAttendance.firstoutTime) ||
+        (todayAttendance.secondinTime && !todayAttendance.secondoutTime) ||
+        (todayAttendance.checkInTime &&
+          todayAttendance.checkInTime !== "--:--" &&
+          (!todayAttendance.checkOutTime ||
+            todayAttendance.checkOutTime === "--:--" ||
+            todayAttendance.checkOutTime === "In Progress...")))
   );
   const isCompleted = Boolean(
-    todayAttendance?.checkInTime &&
-    todayAttendance?.checkInTime !== "--:--" &&
-    todayAttendance?.checkOutTime &&
-    todayAttendance?.checkOutTime !== "--:--" &&
-    todayAttendance?.checkOutTime !== "In Progress..."
+    todayAttendance &&
+      (todayAttendance.secondoutTime ||
+        (todayAttendance.firstoutTime && !todayAttendance.secondinTime && !isCheckedIn))
   );
-  const notCheckedIn = !todayAttendance?.checkInTime || todayAttendance?.checkInTime === "--:--";
+  const notCheckedIn =
+    !todayAttendance ||
+    (!todayAttendance.firstinTime &&
+      (!todayAttendance.checkInTime || todayAttendance.checkInTime === "--:--"));
 
   // Monthly stats
   const currentMonthStr = getTodayISTDateString().slice(0, 7);
@@ -382,11 +360,11 @@ export default function EmployeeOverview({
             </div>
           </div>
 
-          {employeeDetails?.mobilePunchAccess ? (
+          {employeeDetails?.mobilePunchAccess && (
             <button
               onClick={handleQuickPunch}
               disabled={punchLoading}
-              className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 isCheckedIn
                   ? "bg-red-50 text-red-600 hover:bg-red-100 border border-red-200"
                   : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
@@ -401,11 +379,6 @@ export default function EmployeeOverview({
                 ? "Punch In Again"
                 : "Check In Now"}
             </button>
-          ) : (
-            <div className="w-full text-center py-2 px-3 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-500 flex items-center justify-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-slate-400" />
-              <span>Punch Disabled by Admin</span>
-            </div>
           )}
         </div>
 

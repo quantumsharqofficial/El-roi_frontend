@@ -19,10 +19,10 @@ const ADMIN_MENU = [
   { label: "Dashboard", icon: LayoutDashboard, tab: "Dashboard" },
   { label: "Employees", icon: Users, tab: "Employees" },
   { label: "Shortlisted Candidates", icon: Users, tab: "Shortlisted" },
-  { label: "Attendance",  icon: CalendarCheck, tab: "Attendance Logs" },
-  { label: "Home Visit",  icon: Home,          tab: "Home Visit" },
-  { label: 'Leave',       icon: CalendarDays,  tab: 'Leaves' },
-  // { label: "Payroll", icon: FileText, tab: "Payroll" },
+  { label: "Attendance", icon: CalendarCheck, tab: "Attendance Logs" },
+  { label: "Home Visit", icon: Home, tab: "Home Visit" },
+  { label: 'Leave', icon: CalendarDays, tab: 'Leaves' },
+  { label: "Payroll", icon: FileText, tab: "Payroll" },
 ];
 
 const EMPLOYEE_MENU = [
@@ -30,7 +30,7 @@ const EMPLOYEE_MENU = [
   { label: "Attendance", icon: CalendarCheck, tab: "Attendance" },
   { label: "Home Visit", icon: Home, tab: "Home Visit" },
   { label: "Leave Requests", icon: CalendarDays, tab: "Leave Requests" },
-  // { label: "Payslips", icon: FileText, tab: "Payslips" },
+  { label: "Payslips", icon: FileText, tab: "Payslips" },
   { label: "Profile", icon: Users, tab: "Profile" },
 ];
 
@@ -76,11 +76,10 @@ function SidebarContent({
           className={`
                     flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold
                     uppercase tracking-[0.12em] w-fit
-                    ${
-                      isAdmin
-                        ? "bg-violet-500/10 text-violet-300 border border-violet-500/20"
-                        : "bg-[#588b12]/10 text-[#96c93d] border border-[#588b12]/25"
-                    }
+                    ${isAdmin
+              ? "bg-violet-500/10 text-violet-300 border border-violet-500/20"
+              : "bg-[#588b12]/10 text-[#96c93d] border border-[#588b12]/25"
+            }
                 `}
         >
           <span
@@ -118,11 +117,10 @@ function SidebarContent({
                 className={`
                                 flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-xl
                                 transition-all duration-150
-                                ${
-                                  isActive
-                                    ? "bg-[#588b12]/15 text-white"
-                                    : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-200"
-                                }
+                                ${isActive
+                    ? "bg-[#588b12]/15 text-white"
+                    : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-200"
+                  }
                             `}
               >
                 {/* Icon */}
@@ -130,11 +128,10 @@ function SidebarContent({
                   className={`
                                     w-8 h-8 flex items-center justify-center rounded-lg shrink-0
                                     transition-all duration-150
-                                    ${
-                                      isActive
-                                        ? "bg-[#588b12] text-white shadow-[0_2px_12px_rgba(88,139,18,0.45)]"
-                                        : "bg-white/[0.06] text-slate-400 group-hover:bg-white/[0.1] group-hover:text-slate-200"
-                                    }
+                                    ${isActive
+                      ? "bg-[#588b12] text-white shadow-[0_2px_12px_rgba(88,139,18,0.45)]"
+                      : "bg-white/[0.06] text-slate-400 group-hover:bg-white/[0.1] group-hover:text-slate-200"
+                    }
                                 `}
                 >
                   <Icon className="w-[15px] h-[15px]" />

@@ -20,7 +20,9 @@ import {
   Navigation,
   ExternalLink,
   Eye,
-  Check
+  Check,
+  Play,
+  Square
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AxiosInstance from '../utilities/AxiosInstance';
@@ -47,14 +49,17 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
   const [isDetectingGps, setIsDetectingGps] = useState(false);
   const [selectedEmployeeModal, setSelectedEmployeeModal] = useState(null);
 
+  const [startingVisitId, setStartingVisitId] = useState(null);
+  const [endingVisitId, setEndingVisitId] = useState(null);
+
   // Form state for adding home visit
   const [formData, setFormData] = useState({
     employeeId: '',
     patientName: '',
     date: new Date().toISOString().split('T')[0],
-    startTime: '10:00 AM',
-    endTime: '11:00 AM',
-    duration: '1h 00m',
+    startTime: '',
+    endTime: '',
+    duration: '',
     pain: 7,
     diagnosis: '',
     prescription: '',
@@ -193,14 +198,51 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
     }
   };
 
-  const handleTimeChange = (type, val) => {
-    setFormData((prev) => {
-      const updated = { ...prev, [type]: val };
-      const start = type === 'startTime' ? val : prev.startTime;
-      const end = type === 'endTime' ? val : prev.endTime;
-      const dur = calculateDuration(start, end);
-      return { ...updated, duration: dur || prev.duration };
+  const getCurrentISTTimeFormatted = () => {
+    return new Date().toLocaleTimeString('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
     });
+  };
+
+  const handleStartExistingVisit = async (visit) => {
+    if (!visit?._id) return;
+    const nowTime = getCurrentISTTimeFormatted();
+    setStartingVisitId(visit._id);
+    try {
+      const res = await AxiosInstance.patch(`/home-visits/${visit._id}/start`, {
+        startTime: nowTime,
+      });
+      if (res.data?.success) {
+        toast.success(`Therapy Start stored: ${res.data?.data?.startTime || nowTime}`);
+        fetchVisits();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to store therapy start time');
+    } finally {
+      setStartingVisitId(null);
+    }
+  };
+
+  const handleEndExistingVisit = async (visit) => {
+    if (!visit?._id) return;
+    const nowTime = getCurrentISTTimeFormatted();
+    setEndingVisitId(visit._id);
+    try {
+      const res = await AxiosInstance.patch(`/home-visits/${visit._id}/end`, {
+        endTime: nowTime,
+      });
+      if (res.data?.success) {
+        toast.success(`Therapy End Time stored: ${res.data?.data?.endTime || nowTime}`);
+        fetchVisits();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to store therapy end time');
+    } finally {
+      setEndingVisitId(null);
+    }
   };
 
   // GPS Location Detection with OpenStreetMap Reverse Geocoding
@@ -339,9 +381,9 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
           employeeId: '',
           patientName: '',
           date: new Date().toISOString().split('T')[0],
-          startTime: '10:00 AM',
-          endTime: '11:00 AM',
-          duration: '1h 00m',
+          startTime: '',
+          endTime: '',
+          duration: '',
           pain: 7,
           diagnosis: '',
           prescription: '',
@@ -679,7 +721,8 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                 <th className="px-4 py-3.5">Date & Day</th>
-                <th className="px-4 py-3.5">Start - End Time</th>
+                <th className="px-4 py-3.5">Therapy Start</th>
+                <th className="px-4 py-3.5">Therapy End Time</th>
                 <th className="px-4 py-3.5">Patient Name</th>
                 <th className="px-4 py-3.5">Therapist</th>
                 <th className="px-4 py-3.5">Place & Address (GPS)</th>
@@ -693,7 +736,7 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
             <tbody className="divide-y divide-slate-150 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan="10" className="px-6 py-12 text-center text-slate-400">
+                  <td colSpan="11" className="px-6 py-12 text-center text-slate-400">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 border-2 border-[#588b12] border-t-transparent rounded-full animate-spin" />
                       <span>Loading home visit logs...</span>
@@ -702,7 +745,7 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
                 </tr>
               ) : filteredVisits.length === 0 ? (
                 <tr>
-                  <td colSpan="10" className="px-6 py-12 text-center text-slate-400">
+                  <td colSpan="11" className="px-6 py-12 text-center text-slate-400">
                     <p className="font-semibold text-slate-600">No home visit logs found</p>
                     <p className="text-xs text-slate-400 mt-1">
                       {viewMode === 'daily'
@@ -745,21 +788,52 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
                         </p>
                       </td>
 
-                      {/* Start - End Time */}
+                      {/* Therapy Start */}
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <div>
-                            <p className="font-semibold text-slate-800">
-                              {visit.startTime || '10:00 AM'} - {visit.endTime || '11:00 AM'}
-                            </p>
+                        {visit.startTime ? (
+                          <div className="flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-[#588b12] shrink-0" />
+                            <span className="font-semibold text-slate-800">{visit.startTime}</span>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleStartExistingVisit(visit)}
+                            disabled={startingVisitId === visit._id}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#588b12] hover:bg-[#48730e] text-white text-[11px] font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            {startingVisitId === visit._id ? 'Saving...' : 'Therapy Start'}
+                          </button>
+                        )}
+                      </td>
+
+                      {/* Therapy End Time */}
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        {visit.endTime ? (
+                          <div className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                              <span className="font-semibold text-slate-800">{visit.endTime}</span>
+                            </div>
                             {visit.duration && (
-                              <span className="inline-block text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium">
+                              <span className="inline-block w-fit text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium">
                                 {visit.duration}
                               </span>
                             )}
                           </div>
-                        </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleEndExistingVisit(visit)}
+                            disabled={endingVisitId === visit._id || !visit.startTime}
+                            title={!visit.startTime ? 'Click Therapy Start first' : 'Store current Therapy End Time'}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Square className="w-3 h-3 fill-current" />
+                            {endingVisitId === visit._id ? 'Saving...' : 'Therapy End Time'}
+                          </button>
+                        )}
                       </td>
 
                       {/* Patient Name */}
@@ -926,39 +1000,6 @@ export default function ComprehensiveHomeVisitLogs({ employees = [] }) {
                     value={formData.pain}
                     onChange={(e) => setFormData({ ...formData, pain: Number(e.target.value) })}
                     className="w-full accent-[#588b12] cursor-pointer mt-1"
-                  />
-                </div>
-
-                {/* Start Time */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                    Start Time
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.startTime}
-                    onChange={(e) => handleTimeChange('startTime', e.target.value)}
-                    placeholder="e.g. 10:00 AM or 10:00"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#588b12]/30 focus:border-[#588b12]"
-                  />
-                </div>
-
-                {/* End Time */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center justify-between">
-                    <span>End Time</span>
-                    {formData.duration && (
-                      <span className="text-[10px] text-[#588b12] font-semibold">
-                        Duration: {formData.duration}
-                      </span>
-                    )}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.endTime}
-                    onChange={(e) => handleTimeChange('endTime', e.target.value)}
-                    placeholder="e.g. 11:00 AM or 11:00"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#588b12]/30 focus:border-[#588b12]"
                   />
                 </div>
               </div>

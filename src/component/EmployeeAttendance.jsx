@@ -252,21 +252,14 @@ export default function EmployeeAttendance({ employeeDetails }) {
     }
   }, [employeeId]);
 
-  // Fetch Monthly Summary
+  // Fetch Monthly Summary (New Attendance based API)
   const fetchMonthlySummary = useCallback(async () => {
     if (!employeeId) return;
     setLoadingMonthly(true);
     try {
-      let res;
-      try {
-        res = await AxiosInstance.get(
-          `/new-attendance/monthly-summary?month=${selectedMonth}&employeeId=${employeeId}`
-        );
-      } catch (newApiErr) {
-        res = await AxiosInstance.get(
-          `/attendance/monthly-summary?month=${selectedMonth}&employeeId=${employeeId}`
-        );
-      }
+      const res = await AxiosInstance.get(
+        `/new-attendance/monthly-summary?month=${selectedMonth}&employeeId=${employeeId}`
+      );
       const summaries = res.data?.summaries || res.data?.summary || [];
       const mySummary =
         summaries.find(
@@ -278,6 +271,7 @@ export default function EmployeeAttendance({ employeeDetails }) {
       setMonthlySummary(mySummary || null);
     } catch (err) {
       console.error("Error fetching monthly summary:", err);
+      setMonthlySummary(null);
     } finally {
       setLoadingMonthly(false);
     }
@@ -296,7 +290,7 @@ export default function EmployeeAttendance({ employeeDetails }) {
     }
   }, [employeeId, selectedMonth, fetchMonthlySummary]);
 
-  // Handle Punch In / Punch Out with new Attendance system
+  // Handle Punch In / Punch Out with new Attendance system (tagged as mobile punch)
   const handleNewCheckIn = async () => {
     if (!employeeId) {
       toast.error("Employee details not found.");
@@ -310,6 +304,8 @@ export default function EmployeeAttendance({ employeeDetails }) {
     try {
       const res = await AxiosInstance.post("/multi-attendance/test", {
         employee_ID: employeeId,
+        isMobilePunch: true,
+        source: "mobile",
       });
       toast.success(res.data?.message || "Check In recorded successfully!");
       await fetchEmployeeRecords();
@@ -334,6 +330,8 @@ export default function EmployeeAttendance({ employeeDetails }) {
     try {
       const res = await AxiosInstance.post("/multi-attendance/test", {
         employee_ID: employeeId,
+        isMobilePunch: true,
+        source: "mobile",
       });
       toast.success(res.data?.message || "Check Out recorded successfully!");
       await fetchEmployeeRecords();
@@ -511,34 +509,27 @@ export default function EmployeeAttendance({ employeeDetails }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          {employeeDetails?.mobilePunchAccess ? (
-            <>
-              <button
-                onClick={() => handleNewCheckIn()}
-                disabled={punchLoading}
-                className="flex items-center gap-2 rounded-xl bg-[#588b12] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#47700e] transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
-              >
-                {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-                Check In
-              </button>
+        {employeeDetails?.mobilePunchAccess && (
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => handleNewCheckIn()}
+              disabled={punchLoading}
+              className="flex items-center gap-2 rounded-xl bg-[#588b12] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#47700e] transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
+            >
+              {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+              Check In
+            </button>
 
-              <button
-                onClick={() => handleNewCheckOut()}
-                disabled={punchLoading}
-                className="flex items-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-rose-700 transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
-              >
-                {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
-                Check Out
-              </button>
-            </>
-          ) : (
-            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold shadow-xs">
-              <Lock className="w-4 h-4 text-amber-600" />
-              <span>Mobile Punch Disabled by Admin</span>
-            </div>
-          )}
-        </div>
+            <button
+              onClick={() => handleNewCheckOut()}
+              disabled={punchLoading}
+              className="flex items-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-rose-700 transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer"
+            >
+              {punchLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+              Check Out
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── Sub Navigation Tabs ────────────────────────────────────────────── */}
@@ -898,12 +889,12 @@ export default function EmployeeAttendance({ employeeDetails }) {
                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider">
                   <tr>
                     <th className="px-6 py-3.5">Date</th>
-                    <th className="px-6 py-3.5">Day</th>
-                    <th className="px-6 py-3.5">Status</th>
-                    <th className="px-6 py-3.5">Check In (IST)</th>
-                    <th className="px-6 py-3.5">Check Out (IST)</th>
-                    <th className="px-6 py-3.5">Hours</th>
-                    <th className="px-6 py-3.5">Overtime (OT)</th>
+                    <th className="px-4 py-3.5">Day</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5">Session 1 (IST)</th>
+                    <th className="px-4 py-3.5">Session 2 (IST)</th>
+                    <th className="px-4 py-3.5">Hours</th>
+                    <th className="px-4 py-3.5">Overtime (OT)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -930,19 +921,21 @@ export default function EmployeeAttendance({ employeeDetails }) {
                           day.status === "Sunday" ? "bg-slate-50/40 text-slate-400" : ""
                         }`}
                       >
-                        <td className="px-6 py-4 font-bold text-slate-800">{day.date}</td>
-                        <td className="px-6 py-4 text-slate-500 font-medium">{day.day}</td>
-                        <td className="px-6 py-4">
+                        <td className="px-6 py-4 font-bold text-slate-800 whitespace-nowrap">{day.date}</td>
+                        <td className="px-4 py-4 text-slate-500 font-medium">{day.day}</td>
+                        <td className="px-4 py-4 whitespace-nowrap">
                           <span
                             className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                               day.status === "Present"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                : day.status === "Late"
-                                ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                : day.status === "Half Day"
-                                ? "bg-purple-50 text-purple-700 border border-purple-200"
-                                : day.status === "On Leave"
+                                : day.status === "Checked In"
                                 ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                : day.status === "Morning Late" || day.status === "Late" || day.status === "Late Arrival"
+                                ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                : day.status === "Early Check Out" || day.status === "Early Exit" || day.status === "Half Day"
+                                ? "bg-orange-50 text-orange-700 border border-orange-200"
+                                : day.status === "On Leave"
+                                ? "bg-purple-50 text-purple-700 border border-purple-200"
                                 : day.status === "Absent"
                                 ? "bg-rose-50 text-rose-700 border border-rose-200"
                                 : "bg-slate-100 text-slate-600"
@@ -951,16 +944,32 @@ export default function EmployeeAttendance({ employeeDetails }) {
                             {day.status}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-mono font-semibold text-slate-700">
-                          {day.checkInTime}
+                        <td className="px-4 py-4 font-mono text-slate-700 whitespace-nowrap">
+                          {day.firstIn && day.firstIn !== "--:--" ? (
+                            <div className="flex flex-col text-[11px]">
+                              <span>In: <strong>{day.firstIn}</strong></span>
+                              <span>Out: <strong>{day.firstOut || "--:--"}</strong></span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">--:--</span>
+                          )}
                         </td>
-                        <td className="px-6 py-4 font-mono font-semibold text-slate-700">
-                          {day.checkOutTime}
+                        <td className="px-4 py-4 font-mono text-slate-700 whitespace-nowrap">
+                          {day.secondIn && day.secondIn !== "--:--" ? (
+                            <div className="flex flex-col text-[11px]">
+                              <span>In: <strong>{day.secondIn}</strong></span>
+                              <span>Out: <strong>{day.secondOut || "--:--"}</strong></span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">--:--</span>
+                          )}
                         </td>
-                        <td className="px-6 py-4 font-semibold text-slate-800">
-                          {day.workedHoursFormatted}
+                        <td className="px-4 py-4 font-semibold text-slate-800 whitespace-nowrap">
+                          {day.workingHours > 0
+                            ? `${day.workingHours} hrs`
+                            : day.durationFormatted || "0m"}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-4 whitespace-nowrap">
                           {day.isOvertime ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
                               <TrendingUp className="w-3 h-3 text-amber-600" />

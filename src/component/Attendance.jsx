@@ -220,20 +220,13 @@ export default function Attendance({ employees = [] }) {
       .then(res => {
         if (res.data && res.data.success) {
           setMonthlyData(res.data);
+        } else {
+          setMonthlyData(null);
         }
       })
       .catch(err => {
-        console.warn('New attendance monthly-summary request error, falling back to legacy route:', err?.message);
-        AxiosInstance.get(`/attendance/monthly-summary?month=${summaryMonth}`)
-          .then(res => {
-            if (res.data && res.data.success) {
-              setMonthlyData(res.data);
-            }
-          })
-          .catch(fallbackErr => {
-            console.error('Error fetching monthly summary:', fallbackErr);
-            setMonthlyData(null);
-          });
+        console.error('Error fetching New Attendance monthly summary:', err?.message);
+        setMonthlyData(null);
       })
       .finally(() => {
         setLoadingMonthly(false);
